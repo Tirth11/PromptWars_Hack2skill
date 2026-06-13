@@ -1,0 +1,11 @@
+# Dev-only files
+_smoketest.js
+node_modules/
+*.log
+
+# Vercel
+.vercel/
+
+# OS
+.DS_Store
+Thumbs.db
