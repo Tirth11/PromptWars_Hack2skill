@@ -113,19 +113,20 @@ exam-countdown) so its advice is genuinely personalized — i.e. logical decisio
 
 ---
 
-## Quality, Security, Efficiency & Accessibility
-- **Code quality** — single file organized into commented modules (Store, AI, Charts, Pages,
-  Onboarding, UI, Voice/Camera, Events); CSS design tokens; semantic HTML.
-- **Security / responsibility** — no third-party scripts/trackers; all user input is HTML-escaped;
-  client-side crisis detection runs regardless of AI backend; keys stay local; clear guidance
-  against committing secrets.
-- **Efficiency** — one file, **zero dependencies**; charts on `<canvas>` (no chart library);
-  device-pixel-ratio aware; debounced resize.
-- **Testing / robustness** — every control is functional with toast feedback, empty states and
-  validation; `localStorage` and network failures degrade gracefully. Validated with a headless
-  DOM harness that boots the app and renders all nine pages + key flows without error.
-- **Accessibility** — ARIA roles/labels, `aria-live` regions, keyboard nav, visible focus rings,
-  `prefers-reduced-motion`, 44px touch targets, semantic landmarks, soothing high-contrast light theme.
+## How it maps to the review criteria
+
+| Criterion | How MindPath addresses it |
+| --- | --- |
+| **Code Quality** — structure, readability, maintainability | One self-contained file, organized into clearly commented modules (`Helpers · Store · AI engine · Charts · Pages · Onboarding · UI · Voice/Camera · Events`). CSS **design tokens**, semantic HTML, consistent naming, small pure functions (`computeBurnout`, `computeWellness`, `AI_*`). The AI layer is abstracted so the offline engine and live Gemini share one interface. |
+| **Security** — safe & responsible | A strict **Content-Security-Policy** (blocks all external scripts/objects/frames; only the optional Gemini call to Google is allowed) plus `referrer: no-referrer`. **All user input is HTML-escaped** before rendering (no `innerHTML` of raw input, no `eval`). **Crisis detection runs client-side regardless of AI backend.** API keys stay in `localStorage`; the README warns against committing secrets and recommends a serverless proxy for production. |
+| **Efficiency** — optimal resources | One HTML file, **zero runtime dependencies**; charts drawn on `<canvas>` (no chart library, no framework); device-pixel-ratio-aware rendering; debounced resize re-render; progressive AI enhancement (instant offline result, then optional live upgrade). |
+| **Testing** — validation of functionality | A zero-dependency headless harness (`smoke-test.js`, run via **`npm test`**) executes the real app under a DOM/Canvas stub, **boots it and renders all nine pages**, and drives the key flows (check-in, journal analysis, onboarding, theme/parent toggles, inline Gemini connect with offline fallback, coach reply, crisis path). It **exits non-zero on any error**, so it can gate CI. Every UI control also has toast feedback, empty states, input validation, and graceful `localStorage`/network failure handling. |
+| **Accessibility** — inclusive & usable | **Skip-to-content** link, ARIA roles/labels, `aria-live` regions, full keyboard navigation, visible focus rings, `prefers-reduced-motion` support, 44px touch targets, labelled form controls, semantic landmarks, and a soothing, high-contrast **light theme** (dark mode available). |
+
+### Run the tests
+```bash
+npm test          # or:  node smoke-test.js
+```
 
 ---
 
@@ -141,6 +142,9 @@ exam-countdown) so its advice is genuinely personalized — i.e. logical decisio
 .
 ├── mindpath-wellness-tracker.html   ← the entire app (HTML + CSS + JS, single file)
 ├── index.html                       ← redirect so "/" works on Vercel & static hosts
+├── smoke-test.js                    ← zero-dependency headless test harness (npm test)
+├── package.json                     ← `npm test` / `npm start` scripts
+├── .gitignore
 └── README.md
 ```
 
