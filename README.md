@@ -4,6 +4,7 @@
 > (NEET, JEE, GATE, CAT, UPSC, CUET) understand their emotions, detect burnout
 > **early**, and get personalized support — an empathetic, always-available digital companion.
 
+![CI](https://github.com/Tirth11/PromptWars_Hack2skill/actions/workflows/ci.yml/badge.svg)
 ![Tech](https://img.shields.io/badge/stack-HTML%20%C2%B7%20CSS%20%C2%B7%20Vanilla%20JS-7b6ef6)
 ![Deps](https://img.shields.io/badge/dependencies-zero-37c293)
 ![AI](https://img.shields.io/badge/AI-offline%20engine%20%2B%20optional%20Gemini-3ec9c0)
@@ -19,10 +20,13 @@ who experience exam anxiety, burnout, self-doubt, sleep disruption and social pr
 ---
 
 ## Run it locally
-It's a **single, self-contained HTML file** — no build, no server, no install:
+Plain HTML + CSS + JS — no build, no server, no dependencies:
 
-1. Download `mindpath-wellness-tracker.html`
-2. Double-click it (Chrome, Edge, Firefox or Safari)
+1. Clone/download the repo folder
+2. Open `mindpath-wellness-tracker.html` (or `index.html`) in any modern browser
+
+> The app is split into `mindpath-wellness-tracker.html` (markup), `styles.css` (design) and
+> `app.js` (logic) for readability/maintainability — keep them in the same folder.
 
 A soothing landing page → onboarding flow collects your exam, goal, study hours, sleep
 and stress level, computes a **Wellness Baseline Score** + personalized plan, then seeds a
@@ -93,19 +97,23 @@ personalized interventions, tracks progress over time, and escalates risk when n
 
 ---
 
-## Live AI (Gemini) — how it works & the honest security note
-- **Default = offline engine.** MindPath ships with a rich, rule-based AI so it's fully
-  functional with **zero setup or keys**. Great for the demo and for privacy.
-- **Per-user key (recommended).** A student can paste their own free
-  [Google AI Studio key](https://aistudio.google.com/apikey) on the Coach page or in Settings.
-  It's stored only in their browser and powers the coach, daily tip and journal analysis.
-- **One key for everyone (optional).** There is a `DEFAULT_GEMINI_KEY` constant near the top of
-  the script. Paste a key there to give every visitor the live AI with no setup.
-  > ⚠️ **Do not commit a real key to a public repo.** Google's secret-scanner will detect it,
-  > auto-revoke it, and bots will burn your quota within hours. For a public deployment, use a
-  > tiny **serverless proxy** (e.g. a Vercel Function) that holds the key as an environment
-  > variable and forwards requests — never expose keys in client-side code. The app works fully
-  > without any key, so the safe default is to leave it blank.
+## Live AI (Gemini) — how it works & the security model
+Three layers, each with a graceful fallback to the next:
+- **Default = offline engine.** A rich, intent-aware rule-based AI so the app is fully
+  functional with **zero setup or keys** (great for privacy and the demo).
+- **Server-side key via the proxy (recommended for "default for everyone").** Set a
+  `GEMINI_API_KEY` environment variable in **Vercel → Project → Settings → Environment Variables**.
+  The bundled serverless function **`api/gemini.js`** injects it and forwards the request, so every
+  visitor gets live AI **without the key ever touching the client or the repo**. The browser simply
+  calls `/api/gemini`. (For local dev, put the key in `.env.local` — gitignored — and run `vercel dev`.)
+- **Per-user key.** A student can paste their own free
+  [Google AI Studio key](https://aistudio.google.com/apikey) on the Coach page or in Settings;
+  it's stored only in their browser and used directly.
+
+> 🔒 **Never commit a real key.** There is also a `DEFAULT_GEMINI_KEY` constant (left **blank**) for
+> purely local experiments — but committing a key to a public repo gets it auto-revoked by Google's
+> secret-scanner and abused within hours. The proxy above is the safe production path; `.gitignore`
+> excludes `.env*` and the test suite asserts no key string ships in the code.
 
 The Gemini call is structured-JSON (`{ reply, mood, suggestion }`) and is fed a compact, live
 **student snapshot** (exam, mood, sleep, study hours, burnout risk, triggers, streak,
@@ -140,11 +148,18 @@ npm test          # or:  node smoke-test.js
 ## File Structure
 ```
 .
-├── mindpath-wellness-tracker.html   ← the entire app (HTML + CSS + JS, single file)
+├── mindpath-wellness-tracker.html   ← markup (semantic HTML)
+├── styles.css                       ← design system: tokens, themes, components, responsive
+├── app.js                           ← logic: Store · AI engine · Charts · Pages · UI · Events
 ├── index.html                       ← redirect so "/" works on Vercel & static hosts
+├── api/
+│   └── gemini.js                    ← serverless proxy: injects server-side GEMINI_API_KEY
 ├── smoke-test.js                    ← zero-dependency headless test harness (npm test)
-├── package.json                     ← `npm test` / `npm start` scripts
-├── .gitignore
+├── package.json                     ← `npm test` / `npm start`
+├── .github/workflows/ci.yml         ← CI: runs the test suite on every push/PR
+├── .env.example                     ← documents the GEMINI_API_KEY variable (no secret)
+├── .gitignore                       ← excludes .env*, node_modules, etc.
+├── LICENSE                          ← MIT
 └── README.md
 ```
 

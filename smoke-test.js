@@ -2,17 +2,17 @@
  * MindPath — headless smoke test (zero dependencies; Node only).
  * Run with:  npm test   (or)  node smoke-test.js
  *
- * Reads the inlined application script straight out of the single HTML file,
- * executes it under a minimal DOM + Canvas stub, boots the app with seeded data,
- * then drives navigation to every one of the nine pages and exercises the key
+ * Loads app.js and executes it under a minimal DOM + Canvas stub, boots the app
+ * with seeded data, then: (a) renders all nine pages, (b) exercises the key
  * interactive flows (check-in, journal analysis, onboarding, theme/parent
  * toggles, inline Gemini connect with graceful offline fallback, coach replies,
- * and the crisis-detection path). Exits non-zero if anything throws — so it can
- * gate a commit/CI. Validates functionality without needing a browser.
+ * crisis-detection path), and (c) runs unit assertions against the pure AI engine.
+ * Also verifies the HTML wires up its external assets. Exits non-zero on any
+ * failure — so it can gate a commit/CI. No browser required.
  */
 const fs = require('fs'); const vm = require('vm'); const path = require('path');
+const code = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
 const html = fs.readFileSync(path.join(__dirname, 'mindpath-wellness-tracker.html'), 'utf8');
-const code = html.substring(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
 
 const ctxStub = new Proxy({}, { get(t, p) { if (p === 'createLinearGradient') return () => ({ addColorStop() {} }); if (p === 'measureText') return () => ({ width: 10 }); return typeof t[p] === 'function' ? t[p] : () => {}; }, set() { return true; } });
 const cache = new Map();
@@ -55,5 +55,30 @@ step('Onboarding open→finish', () => { getEl('#splashStart')._fire('click', {}
 step('Inline Gemini connect (no net → graceful)', () => { getEl('#coachKeyInput').value = 'AIzaTESTKEY'; getEl('#coachKeyConnect')._fire('click', {}); });
 step('Coach send', () => { getEl('#chatInput').value = "I'm stressed about exams"; getEl('#chatForm')._fire('submit', { preventDefault() {} }); });
 step('Coach crisis path', () => { getEl('#chatInput').value = 'i want to give up, nothing matters'; getEl('#chatForm')._fire('submit', { preventDefault() {} }); });
+
+// --- unit assertions against the pure AI engine (exposed via window.MindPathTest) ---
+function assert(cond, name) { if (cond) console.log(`✓ assert: ${name}`); else { failed = true; console.error(`✗ assert FAILED: ${name}`); } }
+const T = sandbox.window.MindPathTest;
+assert(T && typeof T.AI_sentiment === 'function', 'test API exposed');
+if (T) {
+  assert(T.AI_sentiment('I feel anxious, stressed and overwhelmed').score < 0, 'negative sentiment detected');
+  assert(T.AI_sentiment('I feel calm, proud and motivated today').score > 0, 'positive sentiment detected');
+  assert(T.AI_isCrisis('i want to give up, nothing matters anymore') === true, 'crisis phrase detected');
+  assert(T.AI_isCrisis('I had a good study session today') === false, 'no false-positive crisis');
+  const bHigh = T.computeBurnout({ score: 1, sleep: 4, study: 13, energy: 2, exercise: 0 });
+  assert(bHigh.risk >= 80 && bHigh.level === 'Critical', 'extreme inputs → Critical burnout');
+  const bLow = T.computeBurnout({ score: 5, sleep: 8, study: 7, energy: 9, exercise: 40 });
+  assert(bLow.risk < 30 && bLow.level === 'Low', 'healthy inputs → Low burnout');
+  const w = T.computeWellness({ score: 5, sleep: 8, study: 7, energy: 9, exercise: 40, social: 60 });
+  assert(w.score >= 70, 'healthy inputs → high wellness score');
+  assert(Array.isArray(T.AI_emotions('so anxious and stressed about the exam')) && T.AI_emotions('x').length > 0, 'emotion breakdown produced');
+  assert(T.AI_detectTriggers('I have not slept and the exam is close').some(t => t.key === 'Sleep issues' || t.key === 'Exam anxiety'), 'stress triggers detected');
+  assert(T.rankFor(0).rank.name === 'Bronze Mind' && T.rankFor(600).rank.name === 'Gold Mind', 'XP rank thresholds correct');
+  const es = T.AI_examStress(); assert(es.score >= 10 && es.score <= 95, 'exam-stress score within range');
+}
+// --- asset wiring assertions ---
+assert(/<link[^>]+href="styles\.css"/.test(html), 'HTML links styles.css');
+assert(/<script[^>]+src="app\.js"/.test(html), 'HTML loads app.js');
+assert(!/AIza[0-9A-Za-z_-]{30,}/.test(code) && !/AIza[0-9A-Za-z_-]{30,}/.test(html), 'no hardcoded API key in shipped code');
 
 setTimeout(() => { console.log(failed ? '\nRESULT: FAILURES DETECTED' : '\nRESULT: ALL SMOKE CHECKS PASSED'); process.exit(failed ? 1 : 0); }, 1500);
